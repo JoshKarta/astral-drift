@@ -76,7 +76,7 @@ const transformUsers = (data: unknown): SelectOption[] => {
 };
 
 export default function SelectWithSearchExamples() {
-  const { countries } = useCountries();
+  const countries = useCountries("en");
   const { fruits } = useFruits();
 
   return (

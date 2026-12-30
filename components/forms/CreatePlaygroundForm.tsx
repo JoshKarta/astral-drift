@@ -1,14 +1,6 @@
 "use client";
 import React from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -21,6 +13,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useUsername } from "@/hooks/useUsername";
+import { errorMessage, getPlayerToken } from "@/lib/player";
+import { LANGUAGE_NAMES } from "@/lib/words";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { toast } from "react-hot-toast";
@@ -30,6 +24,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 const formSchema = z.object({
   rounds: z.number(),
   timer: z.number(),
+  language: z.enum(["nl", "en", "both"]),
   forDummies: z.boolean(),
 });
 
@@ -41,6 +36,7 @@ export default function CreatePlaygroundForm() {
     defaultValues: {
       rounds: 3,
       timer: 30,
+      language: "nl",
       forDummies: false,
     },
   });
@@ -57,7 +53,9 @@ export default function CreatePlaygroundForm() {
     try {
       const result = await toast.promise(
         createPlayground({
-          hostId: username as string,
+          username,
+          token: getPlayerToken(),
+          language: values.language,
           rounds: values.rounds,
           timer: values.timer,
           forDummies: values.forDummies,
@@ -65,7 +63,7 @@ export default function CreatePlaygroundForm() {
         {
           loading: "Creating playground..",
           success: "Playground created successfully",
-          error: "Failed to create playground",
+          error: (error) => errorMessage(error, "Failed to create playground"),
         },
       );
 
@@ -91,99 +89,125 @@ export default function CreatePlaygroundForm() {
   };
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="flex w-full justify-between">
-          <FormField
-            control={form.control}
-            name="timer"
-            render={({ field }) => (
-              <FormItem className="flex-1/2">
-                <FormLabel>Timer (seconds)</FormLabel>
-                <FormControl>
-                  <ToggleGroup
-                    type="single"
-                    value={field.value.toString()}
-                    onValueChange={(value) => {
-                      field.onChange(Number(value));
-                    }}
-                  >
-                    {[30, 45, 60].map((item) => (
-                      <ToggleGroupItem value={item.toString()} key={item}>
-                        {item}s
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="rounds"
-            render={({ field }) => (
-              <FormItem className="flex-1/2">
-                <FormLabel>Rounds</FormLabel>
-                <FormControl>
-                  <Select
-                    value={field.value.toString()}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <SelectTrigger className="w-2/3">
-                      <SelectValue placeholder="Select rounds" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[3, 5, 7].map((item) => (
-                        <SelectItem value={item.toString()} key={item}>
-                          {item} rounds
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5 sm:space-y-7"
+      >
+        <FormField
+          control={form.control}
+          name="timer"
+          render={({ field }) => (
+            <Choice
+              label="Time per round"
+              value={String(field.value)}
+              onChange={(value) => field.onChange(Number(value))}
+              options={[30, 45, 60].map((seconds) => ({
+                value: String(seconds),
+                label: `${seconds} sec`,
+              }))}
+            />
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="rounds"
+          render={({ field }) => (
+            <Choice
+              label="Rounds"
+              value={String(field.value)}
+              onChange={(value) => field.onChange(Number(value))}
+              options={[3, 5, 7].map((rounds) => ({
+                value: String(rounds),
+                label: String(rounds),
+              }))}
+            />
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="language"
+          render={({ field }) => (
+            <Choice
+              label="Language of the answers"
+              value={field.value}
+              onChange={field.onChange}
+              options={(["nl", "en", "both"] as const).map((language) => ({
+                value: language,
+                label: LANGUAGE_NAMES[language],
+              }))}
+            />
+          )}
+        />
 
         <FormField
           control={form.control}
           name="forDummies"
           render={({ field }) => (
-            <FormItem className="flex flex-row items-start space-y-0 space-x-3">
+            <FormItem className="flex flex-row items-center gap-4 space-y-0">
               <FormControl>
                 <Checkbox
                   checked={field.value}
                   onCheckedChange={field.onChange}
+                  className="border-muted-foreground/60 data-[state=checked]:bg-selected data-[state=checked]:border-selected size-7 cursor-pointer rounded-md border-2 [&_svg]:size-5"
                 />
               </FormControl>
-              <div className="space-y-1 leading-none">
-                <FormLabel className="text-sm font-normal">
-                  For Dummies Mode
+              <div>
+                <FormLabel className="cursor-pointer text-lg font-semibold">
+                  For Dummies mode
                 </FormLabel>
-                <p className="text-muted-foreground text-xs">
-                  Enable enhanced features like country search for easier
-                  gameplay
+                <p className="text-muted-foreground text-base">
+                  Pick the country from a list instead of typing it
                 </p>
               </div>
             </FormItem>
           )}
         />
 
-        <Button
+        <button
           type="submit"
-          className="w-full cursor-pointer"
+          className="cta w-full"
           disabled={form.formState.isSubmitting}
         >
-          {form.formState.isSubmitting ? "Creating..." : "Create Playground"}
-        </Button>
-
-        {/* Debug information */}
-        {/* <pre className="text-xs mt-4 p-2 bg-gray-100 rounded">
-          {JSON.stringify(form.formState, null, 2)}
-        </pre> */}
+          {form.formState.isSubmitting ? "Creating..." : "Create game"}
+        </button>
       </form>
     </Form>
+  );
+}
+
+function Choice({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <FormItem className="gap-2.5">
+      <span className="text-lg font-semibold">{label}</span>
+      <ToggleGroup
+        type="single"
+        aria-label={label}
+        value={value}
+        // Clicking the selected option again keeps it selected
+        onValueChange={(next) => next && onChange(next)}
+        className="w-full gap-2"
+      >
+        {options.map((option) => (
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            className="bg-card hover:bg-muted hover:text-foreground border-input data-[state=on]:bg-selected data-[state=on]:border-selected h-13 cursor-pointer rounded-xl border-[3px] text-base font-semibold first:rounded-xl last:rounded-xl data-[state=on]:text-white sm:h-15 sm:text-lg"
+          >
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <FormMessage />
+    </FormItem>
   );
 }

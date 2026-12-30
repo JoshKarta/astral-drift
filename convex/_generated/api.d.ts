@@ -12,6 +12,7 @@ import type * as game from "../game.js";
 import type * as playground from "../playground.js";
 import type * as points from "../points.js";
 import type * as seed from "../seed.js";
+import type * as words from "../words.js";
 
 import type {
   ApiFromModules,
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   playground: typeof playground;
   points: typeof points;
   seed: typeof seed;
+  words: typeof words;
 }>;
 
 /**
