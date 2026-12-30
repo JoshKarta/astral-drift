@@ -1,395 +1,279 @@
 "use client";
 import React from "react";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "../ui/input";
-import { Button } from "../ui/button";
-import { Doc } from "@/convex/_generated/dataModel";
+import { useMutation } from "convex/react";
 import toast from "react-hot-toast";
-import { useUsername } from "@/hooks/useUsername";
-import { useGameLetter } from "@/hooks/useGameLetter";
-import { useMutation, useQuery } from "convex/react";
+import { X } from "lucide-react";
 import { api } from "@/convex/_generated/api";
-import AnimatedTimer from "@/components/ui/animated-timer";
+import { Doc } from "@/convex/_generated/dataModel";
+import { useCountries } from "@/hooks/useCountries";
+import { useRoundTimer } from "@/hooks/useRoundTimer";
+import { errorMessage } from "@/lib/player";
+import {
+  AnswerStatus,
+  CATEGORIES,
+  Category,
+  CATEGORY_LABELS,
+  MAX_ANSWER_LENGTH,
+} from "@/lib/words";
+import { cn } from "@/lib/utils";
+import Krul from "@/components/Krul";
+import SelectWithSearch from "@/components/SelectWithSearch";
 
-const formSchema = z.object({
-  fields: z.object({
-    jongens: z.string(),
-    meisjes: z.string(),
-    dieren: z.string(),
-    vruchten: z.string(),
-    landen: z.string(),
-  }),
-});
-type FormSchema = z.infer<typeof formSchema>;
+type Fields = Record<Category, string>;
+type Checked = Record<string, { word: string; status: AnswerStatus }>;
+
+const SAVE_INTERVAL_MS = 300;
+
+export type Player = { code: string; username: string; token: string };
+export type MyRound = {
+  roundEndsAt?: number;
+  fields: Record<string, string>;
+  checked: Checked;
+};
 
 export default function AnswersForm({
   playgroundData,
+  player,
+  myRound,
+  countryPicker = false,
 }: {
   playgroundData: Doc<"playgrounds">;
+  player: Player;
+  myRound: MyRound;
+  countryPicker?: boolean;
 }) {
-  const { username } = useUsername();
-  const { isPlaying } = useGameLetter();
-  const form = useForm<FormSchema>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      fields: {
-        jongens: "",
-        meisjes: "",
-        dieren: "",
-        vruchten: "",
-        landen: "",
-      },
+  const { currentRound, roundEndsAt } = playgroundData;
+
+  // The answers of the new round have not arrived yet
+  if (!roundEndsAt || myRound.roundEndsAt !== roundEndsAt) return null;
+
+  return (
+    <RoundForm
+      // A new round is a new form
+      key={`${currentRound}-${roundEndsAt}`}
+      player={player}
+      playgroundData={playgroundData}
+      roundEndsAt={roundEndsAt}
+      savedFields={myRound.fields}
+      checked={myRound.checked}
+      countryPicker={countryPicker}
+    />
+  );
+}
+
+function RoundForm({
+  player,
+  playgroundData,
+  roundEndsAt,
+  savedFields,
+  checked,
+  countryPicker,
+}: {
+  player: Player;
+  playgroundData: Doc<"playgrounds">;
+  roundEndsAt: number;
+  savedFields: Record<string, string>;
+  checked: Checked;
+  countryPicker: boolean;
+}) {
+  const language = playgroundData.language ?? "both";
+  const labels = CATEGORY_LABELS[language];
+  const letter = playgroundData.currentLetter;
+  const round = playgroundData.currentRound;
+  const { code, username, token } = player;
+
+  const countries = useCountries(language);
+  const timeLeft = useRoundTimer(roundEndsAt);
+  const saveDraft = useMutation(api.game.saveDraft);
+  const checkAnswers = useMutation(api.game.checkAnswers);
+  const [isChecking, setIsChecking] = React.useState(false);
+
+  // Saved answers are only read once, so a page refresh keeps them
+  const [fields, setFields] = React.useState<Fields>(
+    () =>
+      Object.fromEntries(
+        CATEGORIES.map((c) => [c, savedFields[c] ?? ""]),
+      ) as Fields,
+  );
+  const latest = React.useRef(fields);
+  const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const save = React.useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    saveDraft({
+      code,
+      username,
+      token,
+      round,
+      roundEndsAt,
+      fields: latest.current,
+    }).catch((error) => console.error("Could not save answers:", error));
+  }, [saveDraft, code, username, token, round, roundEndsAt]);
+
+  React.useEffect(
+    () => () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
     },
-  });
-
-  const [timeLeft, setTimeLeft] = React.useState<number | null>(null);
-  const [hasSubmitted, setHasSubmitted] = React.useState(false);
-  const [isTimerActive, setIsTimerActive] = React.useState(false);
-  const submitAnswers = useMutation(api.game.submitAnswers);
-  const advanceRound = useMutation(api.game.advanceRound);
-
-  // Check if player has already submitted for current round
-  const playerSubmitted = useQuery(
-    api.game.hasPlayerSubmitted,
-    username && playgroundData
-      ? {
-          code: playgroundData.code,
-          username: username as string,
-        }
-      : "skip",
+    [],
   );
 
-  // Reset submitted state when round changes or game status restarts
+  // Send whatever is still waiting as soon as the countdown hits zero
   React.useEffect(() => {
-    setHasSubmitted(false);
-    setIsTimerActive(false);
-    form.reset({
-      fields: {
-        jongens: "",
-        meisjes: "",
-        dieren: "",
-        vruchten: "",
-        landen: "",
-      },
-    });
-  }, [playgroundData?.currentRound, playgroundData?.status, form]);
+    if (timeLeft === 0 && saveTimer.current) save();
+  }, [timeLeft, save]);
 
-  // Countdown with server timestamp and localStorage synchronization
-  React.useEffect(() => {
-    if (!playgroundData?.timer || !isPlaying) {
-      setIsTimerActive(false);
-      setTimeLeft(null);
-      return;
-    }
-
-    const storageKey = `thinkfast_timer_${playgroundData.code}_r${playgroundData.currentRound}`;
-
-    const calculateRemaining = () => {
-      const now = Date.now();
-      const serverEndsAt = playgroundData.roundEndsAt;
-
-      if (serverEndsAt && typeof serverEndsAt === "number") {
-        const remaining = Math.max(0, Math.ceil((serverEndsAt - now) / 1000));
-        if (typeof window !== "undefined") {
-          localStorage.setItem(storageKey, String(serverEndsAt));
-        }
-        return remaining;
-      }
-
-      if (typeof window !== "undefined") {
-        const saved = localStorage.getItem(storageKey);
-        if (saved) {
-          const target = Number(saved);
-          if (!isNaN(target)) {
-            return Math.max(0, Math.ceil((target - now) / 1000));
-          }
-        }
-        const newEndsAt = now + playgroundData.timer * 1000;
-        localStorage.setItem(storageKey, String(newEndsAt));
-      }
-
-      return playgroundData.timer;
-    };
-
-    const initialRemaining = calculateRemaining();
-    setTimeLeft(initialRemaining);
-    setIsTimerActive(initialRemaining > 0);
-
-    const interval = setInterval(() => {
-      const remaining = calculateRemaining();
-      setTimeLeft(remaining);
-
-      if (remaining <= 0) {
-        clearInterval(interval);
-      }
-    }, 1000);
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [
-    playgroundData?.timer,
-    playgroundData?.currentRound,
-    playgroundData?.roundEndsAt,
-    playgroundData?.code,
-    isPlaying,
-  ]);
-
-  // Auto submit when time ends and advance round
-  React.useEffect(() => {
-    // Only auto-submit if timer was actually active and reached 0 naturally
-    if (timeLeft === 0 && isPlaying && isTimerActive) {
-      const handleTimeExpired = async () => {
-        console.log("Timer expired naturally, auto-submitting...");
-
-        // Set timer inactive immediately to prevent multiple submissions
-        setIsTimerActive(false);
-
-        // Submit current answers
-        const values = form.getValues();
-        const normalizedFields: Record<string, string> = {};
-        for (const [key, val] of Object.entries(values.fields || {})) {
-          normalizedFields[key] = (val || "").trim().toLowerCase();
-        }
-        try {
-          await submitAnswers({
-            username: username as string,
-            code: playgroundData.code,
-            fields: normalizedFields,
-          });
-          form.reset();
-        } catch (error) {
-          // Continue even if submission fails (player might not have answered)
-          console.log("Auto-submit failed:", error);
-        }
-
-        // Advance to next round
-        try {
-          await advanceRound({ code: playgroundData.code });
-        } catch (error) {
-          console.error("Failed to advance round:", error);
-        }
-      };
-
-      handleTimeExpired();
-    }
-  }, [
-    timeLeft,
-    isPlaying,
-    isTimerActive,
-    username,
-    playgroundData?.code,
-    submitAnswers,
-    advanceRound,
-    form,
-  ]);
-
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    if (!username || !playgroundData) return;
-
-    const normalizedFields: Record<string, string> = {};
-    for (const [key, val] of Object.entries(values.fields || {})) {
-      normalizedFields[key] = (val || "").trim().toLowerCase();
-    }
-
-    try {
-      // Only submit answers - don't advance round
-      await toast.promise(
-        submitAnswers({
-          username: username as string,
-          code: playgroundData.code,
-          fields: normalizedFields,
-        }),
-        {
-          loading: "Submitting answers...",
-          success: "Answers submitted! Waiting for round to end...",
-          error: (err) => err?.message || "Failed to submit answers.",
-        },
-      );
-
-      // Reset form after successful submission
-      form.reset();
-      setHasSubmitted(true);
-
-      // Note: Round will advance automatically when timer expires
-    } catch (error) {
-      console.error("Error submitting answers:", error);
+  const change = (category: Category, value: string) => {
+    latest.current = { ...latest.current, [category]: value };
+    setFields(latest.current);
+    if (!saveTimer.current) {
+      saveTimer.current = setTimeout(save, SAVE_INTERVAL_MS);
     }
   };
 
-  if (!isPlaying) {
-    return (
-      <div className="py-12 text-center">
-        <p className="text-base text-muted-foreground">
-          Waiting for the host to start the round...
-        </p>
-      </div>
-    );
-  }
+  const statusOf = (category: Category): AnswerStatus | null => {
+    const result = checked[category];
+    if (!result) return null;
+    if (result.status === "correct") return "correct";
+    // Once the player edits the word, the old verdict no longer applies
+    return result.word === fields[category].trim() ? result.status : null;
+  };
 
-  if (hasSubmitted || playerSubmitted) {
-    return (
-      <div className="py-10 text-center space-y-4">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <svg
-            className="h-8 w-8"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2.5}
-              d="M5 13l4 4L19 7"
-            />
-          </svg>
-        </div>
-        <div>
-          <h3 className="text-xl font-bold tracking-tight text-foreground">
-            Answers Submitted
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Waiting for other players or round timer to conclude
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-xl bg-muted/50 px-4 py-2 text-sm font-medium">
-          <span>Time remaining:</span>
-          <AnimatedTimer seconds={timeLeft} />
-        </div>
-      </div>
-    );
-  }
+  const correctCount = CATEGORIES.filter(
+    (c) => checked[c]?.status === "correct",
+  ).length;
+  const allCorrect = correctCount === CATEGORIES.length;
+  const hasChecked = Object.keys(checked).length > 0;
+
+  const onSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    setIsChecking(true);
+    try {
+      const result = await checkAnswers({
+        code,
+        username,
+        token,
+        round,
+        roundEndsAt,
+        fields: latest.current,
+      });
+      const next = CATEGORIES.find((c) => result[c]?.status !== "correct");
+      if (next) document.getElementById(`answer-${next}`)?.focus();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to check your answers"));
+    } finally {
+      setIsChecking(false);
+    }
+  };
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="fields.jongens"
-            render={({ field }) => (
-              <FormItem className="space-y-1.5">
-                <FormLabel className="text-sm font-medium text-foreground">
-                  Boy&apos;s name
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) => field.onChange(e.target.value.toLowerCase())}
-                    placeholder="Enter a boy's name"
-                    autoComplete="off"
-                    className="h-12 rounded-xl text-base lowercase bg-background/60 transition-all focus-visible:ring-primary/30"
+    <form
+      onSubmit={onSubmit}
+      className="flex flex-1 flex-col justify-between gap-3 lg:gap-4"
+    >
+      {CATEGORIES.map((category) => {
+        const id = `answer-${category}`;
+        const status = statusOf(category);
+        const isCorrect = status === "correct";
+        const isWrong = status === "unknown" || status === "wrong_letter";
+        return (
+          <div key={category} className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor={id} className="font-semibold">
+                {labels[category]}
+              </label>
+              <p
+                id={`${id}-status`}
+                aria-live="polite"
+                className={cn(
+                  "text-right text-[0.94rem] tracking-tight",
+                  isCorrect && "text-good",
+                  isWrong && "text-bad",
+                  status === "empty" && "text-muted-foreground",
+                )}
+              >
+                {isCorrect && "Accepted"}
+                {status === "unknown" && "Not in our list, try another word"}
+                {status === "wrong_letter" && `Must start with ${letter}`}
+                {status === "empty" && "Still open"}
+              </p>
+            </div>
+            {category === "landen" && countryPicker && !isCorrect ? (
+              <SelectWithSearch
+                id={id}
+                value={fields.landen}
+                onValueChange={(value) => change("landen", value)}
+                placeholder="Select a country..."
+                searchPlaceholder="Search countries..."
+                emptyMessage="No countries found."
+                options={countries}
+                className={cn(
+                  "[&_button]:bg-card [&_button]:font-word [&_button]:h-13 [&_button]:scroll-mt-52 [&_button]:rounded-xl [&_button]:border-[3px] [&_button]:text-[1.35rem] lg:[&_button]:h-15 lg:[&_button]:text-[1.6rem]",
+                  isWrong && "[&_button]:border-bad [&_button]:bg-bad-soft",
+                )}
+              />
+            ) : (
+              <div
+                className={cn(
+                  "border-input focus-within:border-ring flex h-13 items-center gap-3 rounded-xl border-[3px] pr-4 transition-colors lg:h-15",
+                  isCorrect && "border-good! bg-good-soft",
+                  isWrong && "border-bad! bg-bad-soft",
+                )}
+              >
+                <input
+                  id={id}
+                  value={fields[category]}
+                  onChange={(e) => change(category, e.target.value)}
+                  readOnly={isCorrect}
+                  aria-invalid={isWrong}
+                  aria-describedby={`${id}-status`}
+                  placeholder={`${letter}...`}
+                  maxLength={MAX_ANSWER_LENGTH}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="font-word placeholder:text-muted-foreground/70 h-full min-w-0 flex-1 scroll-mt-52 bg-transparent pl-4 text-[1.35rem] font-semibold outline-none lg:text-[1.6rem]"
+                />
+                {isCorrect && <Krul className="text-good w-10 shrink-0" />}
+                {isWrong && (
+                  <X
+                    aria-hidden
+                    strokeWidth={3}
+                    className="text-bad size-7 shrink-0"
                   />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+                )}
+              </div>
             )}
-          />
-          <FormField
-            control={form.control}
-            name="fields.meisjes"
-            render={({ field }) => (
-              <FormItem className="space-y-1.5">
-                <FormLabel className="text-sm font-medium text-foreground">
-                  Girl&apos;s name
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) => field.onChange(e.target.value.toLowerCase())}
-                    placeholder="Enter a girl's name"
-                    autoComplete="off"
-                    className="h-12 rounded-xl text-base lowercase bg-background/60 transition-all focus-visible:ring-primary/30"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="fields.dieren"
-            render={({ field }) => (
-              <FormItem className="space-y-1.5">
-                <FormLabel className="text-sm font-medium text-foreground">
-                  Animal
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) => field.onChange(e.target.value.toLowerCase())}
-                    placeholder="Enter an animal"
-                    autoComplete="off"
-                    className="h-12 rounded-xl text-base lowercase bg-background/60 transition-all focus-visible:ring-primary/30"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="fields.vruchten"
-            render={({ field }) => (
-              <FormItem className="space-y-1.5">
-                <FormLabel className="text-sm font-medium text-foreground">
-                  Fruit
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) => field.onChange(e.target.value.toLowerCase())}
-                    placeholder="Enter a fruit"
-                    autoComplete="off"
-                    className="h-12 rounded-xl text-base lowercase bg-background/60 transition-all focus-visible:ring-primary/30"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="fields.landen"
-            render={({ field }) => (
-              <FormItem className="space-y-1.5 sm:col-span-2">
-                <FormLabel className="text-sm font-medium text-foreground">
-                  Country
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) => field.onChange(e.target.value.toLowerCase())}
-                    placeholder="Enter a country"
-                    autoComplete="off"
-                    className="h-12 rounded-xl text-base lowercase bg-background/60 transition-all focus-visible:ring-primary/30"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+          </div>
+        );
+      })}
 
-        <Button
-          type="submit"
-          className="h-13 w-full rounded-xl bg-primary text-primary-foreground text-base font-semibold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
-          disabled={form.formState.isSubmitting}
-        >
-          {form.formState.isSubmitting ? "Submitting Answers..." : "Submit Answers"}
-        </Button>
-      </form>
-    </Form>
+      {allCorrect ? (
+        <p className="bg-good-soft text-good mt-2 flex min-h-15 items-center justify-center rounded-xl px-4 text-center text-lg font-semibold">
+          All five accepted! Now wait for the clock.
+        </p>
+      ) : (
+        <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <button
+            type="submit"
+            disabled={isChecking}
+            className="cta flex-[1_1_14rem]"
+          >
+            {isChecking
+              ? "Checking..."
+              : hasChecked
+                ? "Check again"
+                : "Check answers"}
+          </button>
+          <p className="text-muted-foreground max-lg:w-full max-lg:text-center lg:text-lg">
+            {hasChecked
+              ? `${correctCount} of 5 accepted`
+              : "Answers save as you type"}
+          </p>
+        </div>
+      )}
+    </form>
   );
 }

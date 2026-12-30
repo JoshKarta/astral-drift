@@ -55,13 +55,13 @@
   --secondary: oklch(0.5679 0.1095 26.0885);
   --secondary-foreground: oklch(0.9444 0.0025 48.7181);
   --muted: oklch(0.9846 0.0017 247.8389);
-  --muted-foreground: oklch(0.551 0.0234 264.3637);
+  --muted-foreground: #5b6270;
   --accent: oklch(0.5679 0.1095 26.0885);
   --accent-foreground: oklch(0.9444 0.0025 48.7181);
   --destructive: oklch(0.6368 0.2078 25.3313);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.9276 0.0058 264.5313);
-  --input: oklch(0.9276 0.0058 264.5313);
+  --border: #ddd7d5;
+  --input: #ddd7d5;
   --ring: oklch(0.5679 0.1095 26.0885);
   --chart-1: oklch(0.7686 0.1647 70.0804);
   --chart-2: oklch(0.6658 0.1574 58.3183);
@@ -76,9 +76,9 @@
   --sidebar-accent-foreground: oklch(0.4732 0.1247 46.2007);
   --sidebar-border: oklch(0.9276 0.0058 264.5313);
   --sidebar-ring: oklch(0.7686 0.1647 70.0804);
-  --font-sans: Poppins, sans-serif;
+  --font-sans: var(--font-lexend), sans-serif;
   --font-serif: Source Serif 4, serif;
-  --font-mono: JetBrains Mono, monospace;
+  --font-mono: var(--font-jetbrains), monospace;
   --radius: 0.375rem;
   --shadow-2xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
   --shadow-xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
@@ -95,6 +95,73 @@
   --shadow-2xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.25);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
+
+  /* Game colours. Every one of these is set again for the pixel lake below. */
+  --highlight: #ae5b54; /* the current letter, the winner */
+  --highlight-foreground: #ffffff;
+  --highlight-deep: #8f4640;
+  --selected: #ae5b54;
+  --title: #ae5b54; /* headings on cards */
+  --label: #a3524b;
+  --soft: #cfc6c3; /* lines on the page background */
+  --tile: #ffffff;
+  --code-tile: #ae5b54;
+  --code-tile-foreground: #ffffff;
+  --round-tile: #ae5b54;
+  --round-tile-foreground: #ffffff;
+  --quiet: #ffffff; /* secondary buttons */
+  --score: #9a4708;
+  --good: #047857;
+  --good-soft: #ecfdf5;
+  --bad: #c81e1e;
+  --bad-soft: #fef2f2;
+  --used: #7d706d;
+  --font-word: var(--font-shantell), cursive; /* what players write */
+  --font-shout: var(--font-shantell), cursive;
+}
+
+[data-theme="lake"] {
+  --background: #cce0d9;
+  --foreground: #0b3032;
+  --card: #fafaf0;
+  --card-foreground: #0b3032;
+  --popover: #fafaf0;
+  --popover-foreground: #0b3032;
+  --primary: #cc4543;
+  --primary-foreground: #ffffff;
+  --secondary: #256260;
+  --secondary-foreground: #ffffff;
+  --muted: #e9f2ed;
+  --muted-foreground: #3d5a5b;
+  --accent: #256260;
+  --accent-foreground: #ffffff;
+  --destructive: #b32629;
+  --border: #b5cec7;
+  --input: #b5cec7;
+  --ring: #256260;
+  --font-sans: var(--font-jetbrains), monospace;
+
+  --highlight: #cc4543;
+  --highlight-foreground: #ffffff;
+  --highlight-deep: #9c2f31;
+  --selected: #256260;
+  --title: #0b3032;
+  --label: #256260;
+  --soft: #a3c2ba;
+  --tile: #fafaf0;
+  --code-tile: #fafaf0;
+  --code-tile-foreground: #0b3032;
+  --round-tile: #90b4b0;
+  --round-tile-foreground: #0b3032;
+  --quiet: #e9f2ed;
+  --score: #8a4a0f;
+  --good: #1b6b4c;
+  --good-soft: #e3f1e3;
+  --bad: #b32629;
+  --bad-soft: #fbe9e4;
+  --used: #4f6d6c;
+  --font-word: var(--font-jetbrains), monospace;
+  --font-shout: var(--font-pixelify), monospace;
 }
 
 .dark {
@@ -169,6 +236,25 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-deep: var(--highlight-deep);
+  --color-selected: var(--selected);
+  --color-title: var(--title);
+  --color-label: var(--label);
+  --color-soft: var(--soft);
+  --color-tile: var(--tile);
+  --color-code-tile: var(--code-tile);
+  --color-code-tile-foreground: var(--code-tile-foreground);
+  --color-round-tile: var(--round-tile);
+  --color-round-tile-foreground: var(--round-tile-foreground);
+  --color-quiet: var(--quiet);
+  --color-score: var(--score);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-used: var(--used);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -186,6 +272,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-serif: var(--font-serif);
+  --font-word: var(--font-word);
+  --font-shout: var(--font-shout);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -226,7 +314,8 @@
 }
 
 @keyframes timer-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
   }
   50% {
@@ -249,3 +338,275 @@
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Game pieces. Each has a site look and a pixel lake look.            */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+  .display {
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.96;
+    text-wrap: balance;
+  }
+
+  .panel {
+    border-radius: 24px;
+    background: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .cta,
+  .quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 3.75rem;
+    padding: 0 1.75rem;
+    border-radius: 12px;
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    cursor: pointer;
+    transition: translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cta {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    box-shadow: 0 6px 0 #2e1715;
+  }
+  .quiet {
+    background: var(--quiet);
+    color: var(--foreground);
+    box-shadow: 0 6px 0 var(--soft);
+  }
+  .cta:hover,
+  .quiet:hover {
+    translate: 0 -3px;
+  }
+  .cta:active,
+  .quiet:active {
+    translate: 0 3px;
+  }
+  .cta:disabled {
+    opacity: 0.6;
+    cursor: default;
+    translate: none;
+  }
+  .small-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 1.125rem;
+    border-radius: 12px;
+    background: var(--quiet);
+    color: var(--foreground);
+    font-weight: 600;
+    cursor: pointer;
+    transition: translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .small-button:hover {
+    translate: 0 -2px;
+  }
+  .small-button:active {
+    translate: 0 2px;
+  }
+  :is(.cta, .quiet, .small-button, .theme-switch):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .paper {
+    background-color: var(--card);
+    background-image:
+      linear-gradient(#e9e4e2 1px, transparent 1px),
+      linear-gradient(90deg, #e9e4e2 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* Only the pixel lake has a capybara */
+  .capybara {
+    display: none;
+    width: 138px;
+    height: 102px;
+    background: url("/themes/lake/capybara.png") center / 138px 102px no-repeat;
+    image-rendering: pixelated;
+  }
+
+  /* Pixel lake */
+
+  [data-theme="lake"] .display {
+    letter-spacing: -0.06em;
+  }
+  [data-theme="lake"] :is(.panel, .tile) {
+    --step: 9px;
+    border-radius: 0 !important;
+    clip-path: polygon(
+      var(--step) 0,
+      calc(100% - var(--step)) 0,
+      calc(100% - var(--step)) var(--step),
+      100% var(--step),
+      100% calc(100% - var(--step)),
+      calc(100% - var(--step)) calc(100% - var(--step)),
+      calc(100% - var(--step)) 100%,
+      var(--step) 100%,
+      var(--step) calc(100% - var(--step)),
+      0 calc(100% - var(--step)),
+      0 var(--step),
+      var(--step) var(--step)
+    );
+  }
+  [data-theme="lake"] .tile {
+    --step: 4px;
+  }
+  [data-theme="lake"] :is(.cta, .quiet, .small-button) {
+    border-radius: 999px;
+    box-shadow: none;
+  }
+  [data-theme="lake"] .paper {
+    background: #90b4b0;
+  }
+  [data-theme="lake"] .capybara {
+    display: block;
+  }
+
+  [data-theme="lake"] :is(.scene-forest, .scene-shore) {
+    background-position: center bottom;
+    background-repeat: repeat-x;
+    image-rendering: pixelated;
+  }
+  [data-theme="lake"] .scene-forest {
+    padding-bottom: 344px;
+    background-image: url("/themes/lake/forest-phone.png");
+    background-size: 390px 354px;
+  }
+  [data-theme="lake"] .scene-shore {
+    padding-bottom: 110px;
+    background-image: url("/themes/lake/water.png");
+    background-size: 1440px 90px;
+  }
+  @media (max-width: 767px) {
+    [data-theme="lake"] .scene-wide-only {
+      padding-bottom: 0;
+      background-image: none;
+    }
+  }
+  @media (min-width: 768px) {
+    [data-theme="lake"] .scene-forest {
+      padding-bottom: 440px;
+      background-image: url("/themes/lake/forest.png");
+      background-size: 1440px 450px;
+    }
+    [data-theme="lake"] .scene-shore {
+      padding-bottom: 260px;
+      background-image: url("/themes/lake/shore.png");
+      background-size: 1440px 258px;
+    }
+  }
+}
+
+/* The current letter. Stays in view on phones while the keyboard is open. */
+.letter-panel {
+  background: var(--highlight);
+  color: var(--highlight-foreground);
+}
+@media (max-width: 1023px) {
+  .flush-panel.panel {
+    border-radius: 0;
+    clip-path: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme switch and its transition                                     */
+/* ------------------------------------------------------------------ */
+
+.theme-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: center;
+  flex: none;
+  width: 92px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--quiet);
+  cursor: pointer;
+}
+.theme-switch-knob {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 42px;
+  border-radius: 10px;
+  background: var(--highlight);
+  transition: translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.theme-switch-letter {
+  position: relative;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--highlight-foreground);
+}
+.theme-switch-capybara {
+  position: relative;
+  width: 34px;
+  height: 26px;
+  background: url("/themes/lake/capybara.png") center / 34px auto no-repeat;
+}
+[data-theme="lake"] .theme-switch {
+  border-radius: 999px;
+}
+[data-theme="lake"] .theme-switch-knob {
+  border-radius: 999px;
+  background: #f4c9b6;
+  translate: 42px 0;
+}
+[data-theme="lake"] .theme-switch-letter {
+  color: var(--foreground);
+}
+
+.theme-wave {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 360px;
+  pointer-events: none;
+  view-transition-name: theme-wave;
+  background:
+    url("/themes/lake/capybara.png") center top 0 / 138px 102px no-repeat,
+    url("/themes/lake/wave.png") center bottom / 1440px 270px repeat-x;
+  image-rendering: pixelated;
+}
+[data-wave]::view-transition-old(root),
+[data-wave]::view-transition-new(root),
+[data-wave]::view-transition-new(theme-wave) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-wave="drain"]::view-transition-old(root) {
+  z-index: 1;
+}
+[data-wave]::view-transition-group(theme-wave) {
+  z-index: 2;
+}
+
+.theme-fade * {
+  transition:
+    background-color 400ms ease,
+    color 400ms ease,
+    border-color 400ms ease !important;
+}

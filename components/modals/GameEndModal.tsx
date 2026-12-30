@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import toast from "react-hot-toast";
+import { useUsername } from "@/hooks/useUsername";
+import { errorMessage, getPlayerToken } from "@/lib/player";
 
 interface GameEndModalProps {
   isOpen: boolean;
@@ -20,6 +22,7 @@ interface GameEndModalProps {
   finalRound: number;
   totalRounds: number;
   playgroundCode: string;
+  isHost: boolean;
 }
 
 function LeaderboardInModal({ playgroundCode }: { playgroundCode: string }) {
@@ -58,9 +61,11 @@ export default function GameEndModal({
   onClose,
   totalRounds,
   playgroundCode,
+  isHost,
 }: GameEndModalProps) {
   const router = useRouter();
-  const resetAndRestart = useMutation(api.game.resetGameAndRestart);
+  const resetAndRestart = useMutation(api.game.startGame);
+  const { username } = useUsername();
 
   const handleGoHome = () => {
     router.push("/");
@@ -73,12 +78,21 @@ export default function GameEndModal({
   };
 
   const handlePlayAgain = async () => {
+    if (!username) return;
     try {
-      await toast.promise(resetAndRestart({ code: playgroundCode }), {
-        loading: "Restarting game...",
-        success: "Game restarted! Get ready for round 1!",
-        error: "Failed to restart game",
-      });
+      await toast.promise(
+        resetAndRestart({
+          code: playgroundCode,
+          username,
+          token: getPlayerToken(),
+          restart: true,
+        }),
+        {
+          loading: "Restarting game...",
+          success: "Game restarted! Get ready for round 1!",
+          error: (error) => errorMessage(error, "Failed to restart game"),
+        },
+      );
       onClose();
     } catch (error) {
       console.error("Error restarting game:", error);
@@ -105,10 +119,16 @@ export default function GameEndModal({
           <LeaderboardInModal playgroundCode={playgroundCode} />
 
           <div className="flex flex-col gap-2">
-            <Button onClick={handlePlayAgain} className="w-full">
-              <RotateCcw className="mr-2 h-4 w-4" />
-              Play Again
-            </Button>
+            {isHost ? (
+              <Button onClick={handlePlayAgain} className="w-full">
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Play Again
+              </Button>
+            ) : (
+              <p className="text-muted-foreground text-center text-sm">
+                The host can start a new game.
+              </p>
+            )}
             <div className="flex flex-col gap-2 lg:flex-row">
               <Button
                 variant="outline"

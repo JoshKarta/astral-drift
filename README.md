@@ -20,6 +20,26 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Word lists
+
+The accepted words live in `data/wordlists`. Load them into the database once per deployment (add `--prod` for production):
+
+```bash
+npx convex run words:load
+```
+
+It only adds words that are missing, so run it again after editing the lists.
+
+Answers players gave that are not in the list are saved for review:
+
+```bash
+npx convex run words:missing
+npx convex run words:approve '{"category":"dieren","word":"hond","language":"nl"}'
+npx convex run words:dismiss '{"category":"dieren","word":"asdf"}'
+```
+
+Categories: `jongens`, `meisjes`, `dieren`, `vruchten`, `landen`. Languages: `nl`, `en`, or `all`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

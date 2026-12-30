@@ -13,10 +13,9 @@ import {
 import { api } from "@/convex/_generated/api";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import { useMutation } from "convex/react";
 import { useUsername } from "@/hooks/useUsername";
+import { errorMessage, getPlayerToken } from "@/lib/player";
 
 const formSchema = z.object({
   code: z.string().min(1, "Code is required"),
@@ -44,17 +43,18 @@ export default function JoinPlaygroundForm() {
       await toast.promise(
         joinPlayground({
           username: username,
-          code: values.code.toUpperCase(),
+          token: getPlayerToken(),
+          code: values.code.trim().toUpperCase(),
         }),
         {
           loading: "Joining playground..",
           success: "Playground joined successfully",
-          error: "Failed to join playground",
+          error: (error) => errorMessage(error, "Failed to join playground"),
         },
       );
 
       // Navigate to the playground - the page will detect dummy mode from the database
-      router.push(`/playground/${values.code.toUpperCase()}`);
+      router.push(`/playground/${values.code.trim().toUpperCase()}`);
     } catch (error) {
       console.error("Error joining playground:", error);
     }
@@ -62,62 +62,36 @@ export default function JoinPlaygroundForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="flex w-full justify-between">
-          <FormField
-            control={form.control}
-            name="code"
-            render={({ field }) => (
-              <FormItem className="flex-1/2">
-                <FormLabel>Playground Code</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder="Enter code"
-                    maxLength={8}
-                    className="uppercase placeholder:normal-case"
-                    disabled={form.formState.isSubmitting}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <Button
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <FormField
+          control={form.control}
+          name="code"
+          render={({ field }) => (
+            <FormItem className="gap-2.5">
+              <FormLabel className="text-lg font-semibold">Room code</FormLabel>
+              <FormControl>
+                <input
+                  {...field}
+                  placeholder="ABC123"
+                  maxLength={8}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  disabled={form.formState.isSubmitting}
+                  className="border-selected focus-visible:outline-ring/40 placeholder:text-muted-foreground/45 h-24 w-full rounded-2xl border-[3px] px-3 text-center text-4xl font-extrabold tracking-[0.12em] uppercase focus-visible:outline-4 sm:text-5xl"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <button
           type="submit"
-          className="flex w-full cursor-pointer items-center justify-center"
+          className="cta w-full"
           disabled={form.formState.isSubmitting}
         >
-          {form.formState.isSubmitting ? (
-            <>
-              <svg
-                className="mr-2 h-4 w-4 animate-spin text-white"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                ></circle>
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8v8z"
-                ></path>
-              </svg>
-              Joining...
-            </>
-          ) : (
-            "Join Playground"
-          )}
-        </Button>
+          {form.formState.isSubmitting ? "Joining..." : "Join"}
+        </button>
       </form>
     </Form>
   );
